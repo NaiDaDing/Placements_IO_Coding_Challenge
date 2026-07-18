@@ -3,6 +3,7 @@ Django settings for the Placements.io coding challenge backend.
 
 Environment-driven configuration: see ../.env.example at the repo root.
 """
+
 import os
 from pathlib import Path
 
