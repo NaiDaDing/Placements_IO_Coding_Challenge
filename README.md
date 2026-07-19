@@ -3,6 +3,16 @@
 A full-stack billing management application for campaigns, line items, invoices, and
 invoice adjustments. The React frontend is backed by a Django REST API and PostgreSQL.
 
+## Hosted demo
+
+- Application: <https://placements-io-billing-demo.vercel.app>
+- API: <https://placements-io-billing-api.vercel.app/api/>
+
+The demo uses Vercel for the React application and Django API, with a Neon PostgreSQL
+database in the Singapore region. It contains the complete sample data set. Adjustment
+changes are persisted and appear in the invoice line's change history, so the hosted
+environment is intentionally shared demo state.
+
 ## Implemented features
 
 - Campaign, line item, and invoice list/detail views with search, filters, ordering,
@@ -13,6 +23,22 @@ invoice adjustments. The React frontend is backed by a Django REST API and Postg
 - Responsive, keyboard-accessible UI with reduced-motion support
 - Docker Compose setup for the React frontend, Django API, and PostgreSQL
 - Transactional field-level change history, selected from Bucket 2 of the challenge
+
+### Frontend design approach
+
+The frontend uses a restrained, Apple-inspired visual system: platform-native
+typography, clear monetary hierarchy, lightly translucent structural surfaces,
+immediate press feedback, and minimal motion. The implementation was developed with
+reference to Emil Kowalski's
+[apple-design skill](https://github.com/emilkowalski/skills/blob/main/skills/apple-design/SKILL.md),
+which translates principles from Apple's interface-design talks to the web. It is an
+independent design reference, not an Apple framework or endorsement.
+
+The product intentionally avoids decorative gesture effects because this is a dense
+finance workflow. It retains the principles that improve clarity and control, including
+nearby controls, predictable spatial relationships, system typography, and explicit
+feedback. It also supports `prefers-reduced-motion`, `prefers-reduced-transparency`,
+and `prefers-contrast` so the material treatment degrades safely for accessibility.
 
 Change history was selected because billing adjustments are financial decisions: a
 reviewer should be able to see what changed and when without leaving the invoice. The
@@ -212,6 +238,29 @@ npm run dev
 
 Open <http://localhost:5173>. Vite proxies `/api` requests to the backend at
 <http://localhost:8000>.
+
+## Production deployment
+
+The monorepo is deployed as two Vercel projects so each service keeps its own build
+root and deployment lifecycle:
+
+- `backend/`: Vercel Django project using Python 3.12 and `requirements.txt`
+- `frontend/`: Vercel Vite project using `frontend/vercel.json` for SPA deep-link
+  fallback
+- Neon: managed PostgreSQL 16; migrations and the initial seed are run once rather
+  than on every serverless cold start
+
+The backend production environment uses `DATABASE_URL`, `DJANGO_SECRET_KEY`,
+`DJANGO_DEBUG=false`, and `CORS_ALLOWED_ORIGINS`. The frontend uses
+`VITE_API_BASE_URL` to point at the public API. Database and secret-key values are
+stored as sensitive Vercel environment variables and are never committed to the
+repository. Local Docker Compose continues to use the component-based PostgreSQL
+variables and does not require any cloud credentials.
+
+For Git-based deployment, import this repository twice in Vercel and select `backend`
+and `frontend` as the respective Root Directory values. After schema changes, run
+migrations against Neon before promoting the corresponding API deployment. Seed data
+should be imported only when initializing an empty hosted database.
 
 ## Seeding
 
