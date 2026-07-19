@@ -5,10 +5,40 @@ from rest_framework import serializers
 from billing.models import Campaign, Invoice, InvoiceLine, LineItem
 
 
-class CampaignSerializer(serializers.ModelSerializer):
+class CampaignRefSerializer(serializers.ModelSerializer):
+    """Campaign identity fields, for nesting inside other resources."""
+
     class Meta:
         model = Campaign
         fields = ("id", "name", "created_at", "updated_at")
+        read_only_fields = fields
+
+
+class CampaignSerializer(CampaignRefSerializer):
+    """Campaign with totals; requires the annotations from campaigns_with_totals()."""
+
+    line_item_count = serializers.IntegerField(read_only=True)
+    total_booked_amount = serializers.DecimalField(
+        max_digits=19,
+        decimal_places=2,
+        read_only=True,
+    )
+    total_actual_amount = serializers.DecimalField(
+        max_digits=19,
+        decimal_places=2,
+        read_only=True,
+    )
+
+    class Meta(CampaignRefSerializer.Meta):
+        fields = (
+            "id",
+            "name",
+            "line_item_count",
+            "total_booked_amount",
+            "total_actual_amount",
+            "created_at",
+            "updated_at",
+        )
         read_only_fields = fields
 
 
@@ -70,7 +100,7 @@ class InvoiceTotalsMixin:
 
 
 class InvoiceListSerializer(InvoiceTotalsMixin, serializers.ModelSerializer):
-    campaign = CampaignSerializer(read_only=True)
+    campaign = CampaignRefSerializer(read_only=True)
     total_amount = serializers.SerializerMethodField()
 
     def get_total_amount(self, invoice):

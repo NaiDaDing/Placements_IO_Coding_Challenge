@@ -5,12 +5,14 @@ from django.test import TestCase
 from billing.models import Campaign, Invoice, InvoiceLine, LineItem
 from billing.serializers import (
     AdjustmentUpdateSerializer,
+    CampaignRefSerializer,
     CampaignSerializer,
     InvoiceDetailSerializer,
     InvoiceLineSerializer,
     InvoiceListSerializer,
     LineItemSerializer,
 )
+from billing.views import campaigns_with_totals
 
 
 class BillingSerializerTests(TestCase):
@@ -46,13 +48,22 @@ class BillingSerializerTests(TestCase):
             adjustment=Decimal("10.00"),
         )
 
-    def test_campaign_serializer_returns_campaign_fields(self):
-        data = CampaignSerializer(self.campaign).data
+    def test_campaign_ref_serializer_returns_identity_fields(self):
+        data = CampaignRefSerializer(self.campaign).data
 
         self.assertEqual(data["id"], 10)
         self.assertEqual(data["name"], "Summer Campaign")
         self.assertIn("created_at", data)
         self.assertIn("updated_at", data)
+
+    def test_campaign_serializer_returns_annotated_totals(self):
+        campaign = campaigns_with_totals().get(pk=self.campaign.pk)
+
+        data = CampaignSerializer(campaign).data
+
+        self.assertEqual(data["line_item_count"], 2)
+        self.assertEqual(data["total_booked_amount"], "1500.00")
+        self.assertEqual(data["total_actual_amount"], "1350.00")
 
     def test_line_item_serializer_includes_campaign_context(self):
         data = LineItemSerializer(self.first_line_item).data

@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.test import TestCase
@@ -24,6 +25,24 @@ class BillingModelTests(TestCase):
             campaign=cls.campaign,
             invoice_number="INV-000001",
         )
+
+    def test_invoice_line_rejects_line_item_from_another_campaign(self):
+        other_campaign = Campaign.objects.create(id=2, name="Other Campaign")
+        other_line_item = LineItem.objects.create(
+            id=2,
+            campaign=other_campaign,
+            name="Other Line Item",
+            booked_amount=Decimal("100.00"),
+        )
+        invoice_line = InvoiceLine(
+            invoice=self.invoice,
+            line_item=other_line_item,
+            actual_amount=Decimal("50.00"),
+            adjustment=Decimal("0.00"),
+        )
+
+        with self.assertRaises(ValidationError):
+            invoice_line.full_clean()
 
     def test_final_amount_is_actual_amount_plus_adjustment(self):
         invoice_line = InvoiceLine.objects.create(

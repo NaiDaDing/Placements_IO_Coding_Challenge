@@ -1,3 +1,7 @@
+from decimal import Decimal
+
+from django.db.models import Count, DecimalField, IntegerField, OuterRef, Subquery, Sum
+from django.db.models.functions import Coalesce
 from rest_framework import generics
 
 from billing.models import Campaign, Invoice, InvoiceLine, LineItem
@@ -9,16 +13,61 @@ from billing.serializers import (
     LineItemSerializer,
 )
 
+MONEY_FIELD = DecimalField(max_digits=19, decimal_places=2)
+
+
+def campaigns_with_totals():
+    # All three annotations are correlated subqueries rather than joined
+    # aggregates, for two reasons: joined Sum() across two one-to-many joins
+    # multiplies rows and inflates totals, and a joined Count() adds a GROUP BY
+    # that stops Django from stripping unused annotations in pagination's
+    # count() query (which made the campaign list ~20x slower).
+    line_items = LineItem.objects.filter(campaign=OuterRef("pk")).order_by().values("campaign")
+    booked = line_items.annotate(total=Sum("booked_amount")).values("total")
+    counts = line_items.annotate(total=Count("id")).values("total")
+    actual = (
+        InvoiceLine.objects.filter(line_item__campaign=OuterRef("pk"))
+        .order_by()
+        .values("line_item__campaign")
+        .annotate(total=Sum("actual_amount"))
+        .values("total")
+    )
+
+    return Campaign.objects.annotate(
+        line_item_count=Coalesce(
+            Subquery(counts, output_field=IntegerField()),
+            0,
+        ),
+        total_booked_amount=Coalesce(
+            Subquery(booked, output_field=MONEY_FIELD),
+            Decimal("0.00"),
+            output_field=MONEY_FIELD,
+        ),
+        total_actual_amount=Coalesce(
+            Subquery(actual, output_field=MONEY_FIELD),
+            Decimal("0.00"),
+            output_field=MONEY_FIELD,
+        ),
+    ).order_by("id")
+
 
 class CampaignListAPIView(generics.ListAPIView):
-    queryset = Campaign.objects.all()
+    queryset = campaigns_with_totals()
     serializer_class = CampaignSerializer
     search_fields = ("name",)
-    ordering_fields = ("id", "name", "created_at", "updated_at")
+    ordering_fields = (
+        "id",
+        "name",
+        "created_at",
+        "updated_at",
+        "total_booked_amount",
+        "total_actual_amount",
+        "line_item_count",
+    )
 
 
 class CampaignDetailAPIView(generics.RetrieveAPIView):
-    queryset = Campaign.objects.all()
+    queryset = campaigns_with_totals()
     serializer_class = CampaignSerializer
 
 
