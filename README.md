@@ -244,7 +244,8 @@ Open <http://localhost:5173>. Vite proxies `/api` requests to the backend at
 The monorepo is deployed as two Vercel projects so each service keeps its own build
 root and deployment lifecycle:
 
-- `backend/`: Vercel Django project using Python 3.12 and `requirements.txt`
+- `backend/`: Vercel Django project using Python 3.12 and `requirements.txt`, with
+  the Function region set to Singapore (`sin1`) to colocate compute with Neon
 - `frontend/`: Vercel Vite project using `frontend/vercel.json` for SPA deep-link
   fallback
 - Neon: managed PostgreSQL 16; migrations and the initial seed are run once rather
