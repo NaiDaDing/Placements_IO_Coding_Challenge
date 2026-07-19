@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.db.models import Count, DecimalField, OuterRef, Subquery, Sum
+from django.db.models import Count, DecimalField, IntegerField, OuterRef, Subquery, Sum
 from django.db.models.functions import Coalesce
 from rest_framework import generics
 
@@ -17,15 +17,14 @@ MONEY_FIELD = DecimalField(max_digits=19, decimal_places=2)
 
 
 def campaigns_with_totals():
-    # Subqueries instead of joined Sum() annotations: summing across two
-    # one-to-many joins in a single queryset multiplies rows and inflates totals.
-    booked = (
-        LineItem.objects.filter(campaign=OuterRef("pk"))
-        .order_by()
-        .values("campaign")
-        .annotate(total=Sum("booked_amount"))
-        .values("total")
-    )
+    # All three annotations are correlated subqueries rather than joined
+    # aggregates, for two reasons: joined Sum() across two one-to-many joins
+    # multiplies rows and inflates totals, and a joined Count() adds a GROUP BY
+    # that stops Django from stripping unused annotations in pagination's
+    # count() query (which made the campaign list ~20x slower).
+    line_items = LineItem.objects.filter(campaign=OuterRef("pk")).order_by().values("campaign")
+    booked = line_items.annotate(total=Sum("booked_amount")).values("total")
+    counts = line_items.annotate(total=Count("id")).values("total")
     actual = (
         InvoiceLine.objects.filter(line_item__campaign=OuterRef("pk"))
         .order_by()
@@ -35,7 +34,10 @@ def campaigns_with_totals():
     )
 
     return Campaign.objects.annotate(
-        line_item_count=Count("line_items"),
+        line_item_count=Coalesce(
+            Subquery(counts, output_field=IntegerField()),
+            0,
+        ),
         total_booked_amount=Coalesce(
             Subquery(booked, output_field=MONEY_FIELD),
             Decimal("0.00"),
@@ -46,8 +48,6 @@ def campaigns_with_totals():
             Decimal("0.00"),
             output_field=MONEY_FIELD,
         ),
-        # Count()'s GROUP BY drops Campaign.Meta.ordering; restore it so
-        # pagination stays stable without an explicit ?ordering= parameter.
     ).order_by("id")
 
 

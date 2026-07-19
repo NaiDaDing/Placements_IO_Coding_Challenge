@@ -1,14 +1,14 @@
 # Placements.io Coding Challenge
 
-A Django REST API backed by PostgreSQL for managing campaigns, line items, invoices,
-and invoice adjustments.
+A full-stack billing management application for campaigns, line items, invoices, and
+invoice adjustments. The React frontend is backed by a Django REST API and PostgreSQL.
 
 ## Quick start with Docker
 
 ### Requirements
 
 - Docker Desktop with Docker Compose
-- Ports `5432` and `8000` available locally
+- Ports `3000`, `8000`, and `5432` available locally
 
 ### 1. Build and start the application
 
@@ -18,26 +18,41 @@ Run this from the repository root, where `compose.yaml` is located:
 docker compose up -d --build
 ```
 
-This command starts PostgreSQL, waits for it to become healthy, applies Django
-migrations, imports all 10,000 sample rows, and starts the Django development server.
-The first build and seed import may take a little longer.
+This command builds and starts the complete application. It starts PostgreSQL, waits
+for it to become healthy, applies Django migrations, imports all 10,000 sample rows,
+starts the API, and serves the production frontend through Nginx. The first build and
+seed import may take a little longer.
 
-Follow the backend startup progress with:
+Follow the startup progress with:
 
 ```bash
-docker compose logs -f backend
+docker compose logs -f backend frontend
 ```
 
-The application is ready when the log contains:
+Check container readiness with:
 
-```text
-Imported 10,000 rows.
-Starting development server at http://0.0.0.0:8000/
+```bash
+docker compose ps
 ```
 
-Stop everything with `docker compose down` (PostgreSQL data is preserved).
+When all three services are running and healthy, open the billing UI:
 
-### 2. Try the API
+- Application: <http://localhost:3000>
+- API: <http://localhost:8000/api/>
+
+The frontend proxies `/api` requests to Django inside the Compose network, so no
+frontend environment setup or CORS configuration is required.
+
+Stop everything with `docker compose down`. PostgreSQL data is preserved in a named
+volume, so adjustments remain available the next time the application starts.
+
+### 2. Explore the application
+
+The UI provides searchable and paginated list/detail views for campaigns, line items,
+and invoices. Open an invoice to edit its line adjustments inline and review booked,
+actual, adjustment, final, and variance amounts.
+
+To inspect the API directly, open these URLs:
 
 Open these URLs in a browser:
 
@@ -99,6 +114,25 @@ docker compose exec backend python manage.py check
 docker compose exec backend python -m ruff check .
 ```
 
+Run frontend linting, unit tests, and a production build in Docker:
+
+```bash
+docker compose run --rm --build frontend-test
+```
+
+The production build is created while the test image is built; linting and Vitest run
+immediately afterward.
+
+To run the frontend checks directly on the host instead:
+
+```bash
+cd frontend
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
 ## Run Django directly on the host
 
 Docker can be used for PostgreSQL only if preferred:
@@ -115,6 +149,18 @@ python manage.py runserver
 
 When Django runs on the host, `POSTGRES_HOST` should remain `localhost`. Inside
 Compose, the backend service automatically uses `db` as the database host.
+
+For frontend development with Vite and hot reload, keep PostgreSQL and Django running,
+then use a second terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173>. Vite proxies `/api` requests to the backend at
+<http://localhost:8000>.
 
 ## Seeding
 
