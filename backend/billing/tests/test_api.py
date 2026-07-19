@@ -28,11 +28,23 @@ class BillingAPITests(APITestCase):
             campaign=cls.campaign,
             invoice_number="INV-000010-001",
         )
+        cls.second_line_item = LineItem.objects.create(
+            id=102,
+            campaign=cls.campaign,
+            name="Sidebar Display",
+            booked_amount=Decimal("2000.00"),
+        )
         cls.invoice_line = InvoiceLine.objects.create(
             invoice=cls.invoice,
             line_item=cls.line_item,
             actual_amount=Decimal("900.00"),
             adjustment=Decimal("-25.50"),
+        )
+        cls.second_invoice_line = InvoiceLine.objects.create(
+            invoice=cls.invoice,
+            line_item=cls.second_line_item,
+            actual_amount=Decimal("1500.00"),
+            adjustment=Decimal("0.00"),
         )
 
     def test_campaign_list_is_paginated_and_searchable(self):
@@ -42,13 +54,45 @@ class BillingAPITests(APITestCase):
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["id"], self.campaign.id)
 
-    def test_campaign_detail_returns_campaign(self):
+    def test_campaign_detail_returns_campaign_with_totals(self):
         response = self.client.get(
             reverse("billing:campaign-detail", kwargs={"pk": self.campaign.pk})
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["name"], "Summer Campaign")
+        self.assertEqual(response.data["line_item_count"], 2)
+        self.assertEqual(response.data["total_booked_amount"], "3000.00")
+        self.assertEqual(response.data["total_actual_amount"], "2400.00")
+
+    def test_campaign_totals_are_zero_without_billing_activity(self):
+        campaign = Campaign.objects.create(id=30, name="Draft Campaign")
+
+        response = self.client.get(reverse("billing:campaign-detail", kwargs={"pk": campaign.pk}))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["line_item_count"], 0)
+        self.assertEqual(response.data["total_booked_amount"], "0.00")
+        self.assertEqual(response.data["total_actual_amount"], "0.00")
+
+    def test_campaign_booked_total_is_not_inflated_by_multiple_invoices(self):
+        second_invoice = Invoice.objects.create(
+            campaign=self.campaign,
+            invoice_number="INV-000010-002",
+        )
+        InvoiceLine.objects.create(
+            invoice=second_invoice,
+            line_item=self.line_item,
+            actual_amount=Decimal("100.00"),
+            adjustment=Decimal("0.00"),
+        )
+
+        response = self.client.get(
+            reverse("billing:campaign-detail", kwargs={"pk": self.campaign.pk})
+        )
+
+        self.assertEqual(response.data["total_booked_amount"], "3000.00")
+        self.assertEqual(response.data["total_actual_amount"], "2500.00")
 
     def test_line_item_list_can_be_filtered_by_campaign(self):
         response = self.client.get(
@@ -57,8 +101,9 @@ class BillingAPITests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["count"], 1)
-        self.assertEqual(response.data["results"][0]["id"], self.line_item.id)
+        self.assertEqual(response.data["count"], 2)
+        result_ids = {result["id"] for result in response.data["results"]}
+        self.assertEqual(result_ids, {self.line_item.id, self.second_line_item.id})
 
     def test_line_item_detail_returns_not_found_for_unknown_id(self):
         response = self.client.get(reverse("billing:line-item-detail", kwargs={"pk": 999}))
@@ -71,7 +116,7 @@ class BillingAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         invoice = response.data["results"][0]
         self.assertEqual(invoice["invoice_number"], "INV-000010-001")
-        self.assertEqual(invoice["total_amount"], "874.50")
+        self.assertEqual(invoice["total_amount"], "2374.50")
         self.assertNotIn("lines", invoice)
 
     def test_invoice_detail_returns_nested_lines_and_totals(self):
@@ -80,10 +125,10 @@ class BillingAPITests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data["lines"]), 1)
-        self.assertEqual(response.data["total_actual_amount"], "900.00")
+        self.assertEqual(len(response.data["lines"]), 2)
+        self.assertEqual(response.data["total_actual_amount"], "2400.00")
         self.assertEqual(response.data["total_adjustment"], "-25.50")
-        self.assertEqual(response.data["total_amount"], "874.50")
+        self.assertEqual(response.data["total_amount"], "2374.50")
 
     def test_patch_invoice_line_adjustment(self):
         response = self.client.patch(

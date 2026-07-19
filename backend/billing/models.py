@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -120,6 +121,14 @@ class InvoiceLine(TimeStampedModel):
 
     def __str__(self):
         return f"{self.invoice.invoice_number} / {self.line_item.name}"
+
+    def clean(self):
+        if (
+            self.invoice_id
+            and self.line_item_id
+            and self.invoice.campaign_id != self.line_item.campaign_id
+        ):
+            raise ValidationError("The line item must belong to the same campaign as the invoice.")
 
     @property
     def final_amount(self):
