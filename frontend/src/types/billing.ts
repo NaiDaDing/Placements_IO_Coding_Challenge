@@ -53,6 +53,14 @@ export interface InvoiceDetail extends InvoiceSummary {
   total_adjustment: string
 }
 
+export type ChangeValue = string | number | boolean | null
+
+export interface ChangeLogEntry {
+  id: number
+  created_at: string
+  changes: Record<string, { old: ChangeValue; new: ChangeValue }>
+}
+
 export interface ListParams {
   page?: number
   search?: string

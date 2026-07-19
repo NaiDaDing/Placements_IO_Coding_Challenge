@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from billing.models import Campaign, Invoice, InvoiceLine, LineItem
+from billing.models import Campaign, ChangeLog, Invoice, InvoiceLine, LineItem
 
 
 class CampaignRefSerializer(serializers.ModelSerializer):
@@ -152,3 +152,10 @@ class AdjustmentUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceLine
         fields = ("adjustment",)
+
+
+class ChangeLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ChangeLog
+        fields = ("id", "created_at", "changes")
+        read_only_fields = fields

@@ -5,6 +5,7 @@ from billing.views import (
     CampaignListAPIView,
     InvoiceDetailAPIView,
     InvoiceLineAdjustmentAPIView,
+    InvoiceLineChangeHistoryAPIView,
     InvoiceListAPIView,
     LineItemDetailAPIView,
     LineItemListAPIView,
@@ -23,5 +24,10 @@ urlpatterns = [
         "invoice-lines/<int:pk>/adjustment/",
         InvoiceLineAdjustmentAPIView.as_view(),
         name="invoice-line-adjustment",
+    ),
+    path(
+        "invoice-lines/<int:pk>/change-history/",
+        InvoiceLineChangeHistoryAPIView.as_view(),
+        name="invoice-line-change-history",
     ),
 ]

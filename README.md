@@ -3,6 +3,59 @@
 A full-stack billing management application for campaigns, line items, invoices, and
 invoice adjustments. The React frontend is backed by a Django REST API and PostgreSQL.
 
+## Implemented features
+
+- Campaign, line item, and invoice list/detail views with search, filters, ordering,
+  pagination, and clear financial totals
+- Inline invoice-line adjustment editing with API validation and immediate total refresh
+- Campaign and invoice-line delivery variance indicators
+- Idempotent import of the complete 10,000-row sample data set
+- Responsive, keyboard-accessible UI with reduced-motion support
+- Docker Compose setup for the React frontend, Django API, and PostgreSQL
+- Transactional field-level change history, selected from Bucket 2 of the challenge
+
+Change history was selected because billing adjustments are financial decisions: a
+reviewer should be able to see what changed and when without leaving the invoice. The
+backend implementation is generic enough to track selected fields on every current
+billing model, while the UI loads an invoice line's history only when requested.
+
+### Change-history design decisions
+
+`ChangeLog` records the Django content type, object ID, timestamp, and a JSON change
+set. A single model save produces one event even when several fields change:
+
+```json
+{
+  "adjustment": {
+    "old": "-25.50",
+    "new": "75.25"
+  }
+}
+```
+
+The `(object_id, content_type, created_at)` index supports the primary access pattern:
+fetching one object's newest history first. `object_id` is the higher-cardinality
+leading column, while `content_type` disambiguates IDs shared by different models.
+Results use `-created_at, -id` so ordering remains deterministic when events share a
+timestamp. Decimal values are stored as strings to preserve their exact financial
+representation.
+
+Business changes and their audit records are written in the same database transaction.
+This intentionally prioritizes audit completeness over availability: if the audit
+insert fails, the financial change is rolled back as well. Updates perform one extra
+read and row lock to obtain a reliable previous value. That small cost is acceptable
+because the only interactive write path is an individual adjustment.
+
+New objects and no-op saves do not create history. As a result, the initial seed does
+not generate 10,000 audit records, while a later seed synchronization that changes an
+existing tracked value is recorded. Tracking is implemented in `save()`, so
+`QuerySet.update()` and `bulk_update()` intentionally bypass it and must not be used
+for audited write paths.
+
+Authentication is outside this challenge's scope, so history does not yet include an
+actor. With authentication, the natural extension is a nullable user foreign key (and
+possibly a service actor for imports) populated by the application service layer.
+
 ## Quick start with Docker
 
 ### Requirements
@@ -46,15 +99,16 @@ frontend environment setup or CORS configuration is required.
 Stop everything with `docker compose down`. PostgreSQL data is preserved in a named
 volume, so adjustments remain available the next time the application starts.
 
+No `.env` file is needed — `compose.yaml` ships working defaults. If a port is taken
+or you want to change seed behavior, `cp .env.example .env` and edit it.
+
 ### 2. Explore the application
 
 The UI provides searchable and paginated list/detail views for campaigns, line items,
 and invoices. Open an invoice to edit its line adjustments inline and review booked,
 actual, adjustment, final, and variance amounts.
 
-To inspect the API directly, open these URLs:
-
-Open these URLs in a browser:
+To inspect the API directly, open these URLs in a browser:
 
 - Campaigns: <http://localhost:8000/api/campaigns/>
 - Line items: <http://localhost:8000/api/line-items/>
@@ -87,17 +141,14 @@ curl --request PATCH \
 
 Replace `1` with an invoice-line ID returned inside an invoice detail response.
 
-### Optional configuration
+Retrieve that invoice line's paginated change history with:
 
-No `.env` file is required for local development. `compose.yaml` includes working
-defaults so the application can be started immediately after cloning the repository.
-
-To change settings such as the published ports or automatic seed behavior, copy the
-example file and edit the resulting `.env` file:
-
-```bash
-cp .env.example .env
+```text
+http://localhost:8000/api/invoice-lines/1/change-history/
 ```
+
+The same history is available from the `History` action beside each invoice line in
+the UI and is fetched only when the section is opened.
 
 ## Run checks and tests
 

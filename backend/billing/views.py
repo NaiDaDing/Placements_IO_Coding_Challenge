@@ -1,13 +1,16 @@
 from decimal import Decimal
 
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import Count, DecimalField, IntegerField, OuterRef, Subquery, Sum
 from django.db.models.functions import Coalesce
+from django.shortcuts import get_object_or_404
 from rest_framework import generics
 
-from billing.models import Campaign, Invoice, InvoiceLine, LineItem
+from billing.models import Campaign, ChangeLog, Invoice, InvoiceLine, LineItem
 from billing.serializers import (
     AdjustmentUpdateSerializer,
     CampaignSerializer,
+    ChangeLogSerializer,
     InvoiceDetailSerializer,
     InvoiceListSerializer,
     LineItemSerializer,
@@ -103,3 +106,18 @@ class InvoiceLineAdjustmentAPIView(generics.UpdateAPIView):
     queryset = InvoiceLine.objects.all()
     serializer_class = AdjustmentUpdateSerializer
     http_method_names = ("patch", "options")
+
+
+class InvoiceLineChangeHistoryAPIView(generics.ListAPIView):
+    serializer_class = ChangeLogSerializer
+
+    def get_queryset(self):
+        invoice_line = get_object_or_404(InvoiceLine, pk=self.kwargs["pk"])
+        content_type = ContentType.objects.get_for_model(
+            InvoiceLine,
+            for_concrete_model=False,
+        )
+        return ChangeLog.objects.filter(
+            content_type=content_type,
+            object_id=invoice_line.pk,
+        )

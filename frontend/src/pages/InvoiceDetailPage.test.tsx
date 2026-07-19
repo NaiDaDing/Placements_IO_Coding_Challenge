@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
@@ -114,5 +114,73 @@ describe('InvoiceDetailPage', () => {
     expect(
       await screen.findByText('Ensure that there are no more than 19 digits in total.'),
     ).toBeInTheDocument()
+  })
+
+  it('loads and displays an invoice line change history on demand', async () => {
+    const history = {
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 12,
+          created_at: '2026-07-19T08:30:00Z',
+          changes: {
+            adjustment: { old: '-25.50', new: '25.25' },
+          },
+        },
+      ],
+    }
+    const fetchMock = vi.fn().mockImplementation((input: string) => {
+      if (input.includes('/change-history/')) {
+        return Promise.resolve(jsonResponse(history))
+      }
+      return Promise.resolve(jsonResponse(invoice))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+
+    renderWithProviders(<App />, '/invoices/1')
+    await screen.findByRole('heading', { name: 'INV-000010-001' })
+
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      '/api/invoice-lines/7/change-history/?page=1',
+      expect.anything(),
+    )
+
+    const historyButton = screen.getByRole('button', { name: 'History' })
+    expect(historyButton).toHaveAttribute('aria-expanded', 'false')
+    await user.click(historyButton)
+
+    const historyPanel = await screen.findByRole('region', {
+      name: 'Change history for Homepage Display',
+    })
+    expect(historyButton).toHaveAttribute('aria-expanded', 'true')
+    expect(within(historyPanel).getByText('Adjustment')).toBeInTheDocument()
+    expect(within(historyPanel).getByText('-$25.50')).toBeInTheDocument()
+    expect(within(historyPanel).getByText('$25.25')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/invoice-lines/7/change-history/?page=1',
+      expect.objectContaining({ headers: expect.objectContaining({ Accept: 'application/json' }) }),
+    )
+  })
+
+  it('shows an empty state when no changes have been recorded', async () => {
+    const fetchMock = vi.fn().mockImplementation((input: string) => {
+      if (input.includes('/change-history/')) {
+        return Promise.resolve(
+          jsonResponse({ count: 0, next: null, previous: null, results: [] }),
+        )
+      }
+      return Promise.resolve(jsonResponse(invoice))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+
+    renderWithProviders(<App />, '/invoices/1')
+    await screen.findByRole('heading', { name: 'INV-000010-001' })
+    await user.click(screen.getByRole('button', { name: 'History' }))
+
+    expect(await screen.findByText('No changes recorded yet.')).toBeInTheDocument()
   })
 })

@@ -672,6 +672,114 @@ tfoot td {
   background: color-mix(in srgb, var(--blue) 5%, var(--surface-solid));
 }
 
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.15rem;
+}
+
+.history-row > td {
+  padding: 0;
+  background: color-mix(in srgb, var(--surface-muted) 45%, var(--surface-solid));
+}
+
+.history-panel {
+  padding: 1rem 1.25rem 1.2rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.history-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.8rem;
+}
+
+.history-header .eyebrow {
+  margin-bottom: 0.2rem;
+}
+
+.history-header h3 {
+  font-size: 0.9rem;
+}
+
+.history-state {
+  margin: 0;
+  padding: 0.65rem 0;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.history-error {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--red);
+}
+
+.history-list {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.history-list li {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, 0.35fr) 1fr;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.history-list li:first-child {
+  border-top: 0;
+}
+
+.history-list time {
+  color: var(--text-tertiary);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-changes {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.history-change,
+.history-values {
+  display: flex;
+  align-items: baseline;
+}
+
+.history-change {
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.history-field {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.history-values {
+  justify-content: flex-end;
+  gap: 0.55rem;
+  color: var(--text);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-panel .pagination {
+  padding: 0.8rem 0 0;
+  margin-top: 0.35rem;
+}
+
 .final-cell {
   background: color-mix(in srgb, var(--surface-muted) 50%, transparent);
 }
@@ -805,6 +913,11 @@ tfoot td {
     align-items: flex-end;
     flex-direction: column;
     gap: 0.3rem;
+  }
+
+  .history-list li {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
   }
 }
 

@@ -1,6 +1,7 @@
 import { apiRequest } from './client'
 import type {
   Campaign,
+  ChangeLogEntry,
   InvoiceDetail,
   InvoiceSummary,
   LineItem,
@@ -36,6 +37,11 @@ export const billingApi = {
     apiRequest<PaginatedResponse<InvoiceSummary>>(`/invoices/${toQueryString(params)}`),
 
   getInvoice: (id: number) => apiRequest<InvoiceDetail>(`/invoices/${id}/`),
+
+  getInvoiceLineHistory: (invoiceLineId: number, page = 1) =>
+    apiRequest<PaginatedResponse<ChangeLogEntry>>(
+      `/invoice-lines/${invoiceLineId}/change-history/?page=${page}`,
+    ),
 
   updateAdjustment: (invoiceLineId: number, adjustment: string) =>
     apiRequest<{ adjustment: string }>(
