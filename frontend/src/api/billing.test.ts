@@ -39,4 +39,18 @@ describe('billingApi', () => {
       }),
     )
   })
+
+  it('requests change history for an invoice line', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ count: 0, next: null, previous: null, results: [] }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await billingApi.getInvoiceLineHistory(7)
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/invoice-lines/7/change-history/?page=1',
+      expect.objectContaining({ headers: expect.objectContaining({ Accept: 'application/json' }) }),
+    )
+  })
 })

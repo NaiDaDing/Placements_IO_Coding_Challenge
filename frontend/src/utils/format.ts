@@ -11,12 +11,24 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 })
 
+const dateTimeFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
 export function formatMoney(value: string | number) {
   return moneyFormatter.format(Number(value))
 }
 
 export function formatDate(value: string) {
   return dateFormatter.format(new Date(value))
+}
+
+export function formatDateTime(value: string) {
+  return dateTimeFormatter.format(new Date(value))
 }
 
 export function variancePercent(booked: string | number, actual: string | number) {

@@ -1,10 +1,11 @@
 from decimal import Decimal
 
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from billing.models import Campaign, Invoice, InvoiceLine, LineItem
+from billing.models import Campaign, ChangeLog, Invoice, InvoiceLine, LineItem
 
 
 class BillingAPITests(APITestCase):
@@ -145,6 +146,49 @@ class BillingAPITests(APITestCase):
         self.invoice_line.refresh_from_db()
         self.assertEqual(self.invoice_line.adjustment, Decimal("75.25"))
         self.assertEqual(self.invoice_line.actual_amount, Decimal("900.00"))
+        self.assertEqual(
+            ChangeLog.objects.get().changes,
+            {"adjustment": {"old": "-25.50", "new": "75.25"}},
+        )
+
+    def test_invoice_line_change_history_is_paginated_and_stably_ordered(self):
+        self.invoice_line.adjustment = Decimal("10.00")
+        self.invoice_line.save(update_fields=["adjustment"])
+        first_log = ChangeLog.objects.get()
+        self.invoice_line.adjustment = Decimal("20.00")
+        self.invoice_line.save(update_fields=["adjustment"])
+        second_log = ChangeLog.objects.exclude(pk=first_log.pk).get()
+        ChangeLog.objects.filter(pk__in=[first_log.pk, second_log.pk]).update(
+            created_at=timezone.now()
+        )
+
+        response = self.client.get(
+            reverse(
+                "billing:invoice-line-change-history",
+                kwargs={"pk": self.invoice_line.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 2)
+        self.assertEqual(
+            [item["id"] for item in response.data["results"]],
+            [second_log.id, first_log.id],
+        )
+        self.assertEqual(
+            response.data["results"][0]["changes"],
+            {"adjustment": {"old": "10.00", "new": "20.00"}},
+        )
+
+    def test_invoice_line_change_history_returns_not_found_for_unknown_line(self):
+        response = self.client.get(
+            reverse(
+                "billing:invoice-line-change-history",
+                kwargs={"pk": 999999},
+            )
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_patch_invoice_line_adjustment_validates_precision(self):
         response = self.client.patch(

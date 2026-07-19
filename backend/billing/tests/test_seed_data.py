@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 
-from billing.models import Campaign, Invoice, InvoiceLine, LineItem
+from billing.models import Campaign, ChangeLog, Invoice, InvoiceLine, LineItem
 
 
 class SeedDataCommandTests(TestCase):
@@ -69,6 +69,7 @@ class SeedDataCommandTests(TestCase):
         self.assertEqual(LineItem.objects.count(), 3)
         self.assertEqual(Invoice.objects.count(), 2)
         self.assertEqual(InvoiceLine.objects.count(), 3)
+        self.assertEqual(ChangeLog.objects.count(), 0)
 
         line_item = LineItem.objects.get(pk=1)
         invoice_line = InvoiceLine.objects.get(line_item=line_item)
@@ -93,6 +94,24 @@ class SeedDataCommandTests(TestCase):
         self.assertEqual(InvoiceLine.objects.count(), 3)
         invoice_line.refresh_from_db()
         self.assertEqual(invoice_line.adjustment, Decimal("42.00"))
+        self.assertEqual(ChangeLog.objects.count(), 1)
+
+    def test_rerun_logs_source_changes_to_existing_records(self):
+        rows = self.valid_rows()
+        self.write_rows(rows)
+        self.run_seed()
+
+        rows[0]["actual_amount"] = 95
+        self.write_rows(rows)
+        self.run_seed()
+
+        change_log = ChangeLog.objects.get()
+        invoice_line = InvoiceLine.objects.get(line_item_id=1)
+        self.assertEqual(change_log.object_id, invoice_line.pk)
+        self.assertEqual(
+            change_log.changes,
+            {"actual_amount": {"old": "90.13", "new": "95.00"}},
+        )
 
     def test_invalid_json_raises_command_error(self):
         self.data_path.write_text("not valid JSON", encoding="utf-8")

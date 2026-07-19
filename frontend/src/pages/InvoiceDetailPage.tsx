@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { billingApi } from '../api/billing'
 import { ApiError } from '../api/client'
 import { ErrorState, LoadingState } from '../components/AsyncState'
+import { ChangeHistoryRow } from '../components/ChangeHistoryRow'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
 import { VarianceBadge } from '../components/VarianceBadge'
@@ -30,6 +31,7 @@ export function InvoiceDetailPage() {
   const [editingLineId, setEditingLineId] = useState<number | null>(null)
   const [draftAdjustment, setDraftAdjustment] = useState('')
   const [savedLineId, setSavedLineId] = useState<number | null>(null)
+  const [historyLineId, setHistoryLineId] = useState<number | null>(null)
 
   useEffect(() => {
     if (savedLineId === null) return
@@ -52,6 +54,7 @@ export function InvoiceDetailPage() {
       setEditingLineId(null)
       await queryClient.invalidateQueries({ queryKey: ['invoice', id] })
       await queryClient.invalidateQueries({ queryKey: ['invoices'] })
+      await queryClient.invalidateQueries({ queryKey: ['invoice-line-history', variables.lineId] })
     },
   })
 
@@ -132,8 +135,11 @@ export function InvoiceDetailPage() {
                 const isSaving = isEditing && mutation.isPending
                 const wasSaved = savedLineId === line.id && !isEditing
 
+                const isHistoryOpen = historyLineId === line.id
+
                 return (
-                  <tr key={line.id} className={isEditing ? 'editing-row' : undefined}>
+                  <Fragment key={line.id}>
+                  <tr className={isEditing ? 'editing-row' : undefined}>
                     <td>
                       <Link className="primary-link" to={`/line-items/${line.line_item.id}`}>{line.line_item.name}</Link>
                       <span className="cell-note">Line #{line.line_item.id}</span>
@@ -179,13 +185,28 @@ export function InvoiceDetailPage() {
                     </td>
                     <td className="numeric-cell final-cell"><Money value={line.final_amount} emphasis="strong" /></td>
                     <td className="row-action">
-                      {!isEditing && (
-                        <button className="text-button" type="button" onClick={() => startEditing(line)}>
-                          Edit
+                      <div className="row-actions">
+                        {!isEditing && (
+                          <button className="text-button" type="button" onClick={() => startEditing(line)}>
+                            Edit
+                          </button>
+                        )}
+                        <button
+                          className="text-button"
+                          type="button"
+                          aria-expanded={isHistoryOpen}
+                          aria-controls={`invoice-line-history-${line.id}`}
+                          onClick={() => setHistoryLineId(isHistoryOpen ? null : line.id)}
+                        >
+                          History
                         </button>
-                      )}
+                      </div>
                     </td>
                   </tr>
+                  {isHistoryOpen && (
+                    <ChangeHistoryRow lineId={line.id} lineItemName={line.line_item.name} />
+                  )}
+                  </Fragment>
                 )
               })}
             </tbody>
